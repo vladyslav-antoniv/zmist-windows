@@ -94,3 +94,38 @@ so `RecordingProblem.CallAudioStopped` exists; its text arrives with the app.
   only after the window's first character
   (`ALongParagraphWithoutSentenceEndsIsCutAndNeverLoopsForever`). This is a
   finding for the Mac.
+
+## Stage 5
+
+- **NAudio for audio, own `LibraryImport` for the rest.** WASAPI is COM with
+  threads and device removal: NAudio 3 handles it (`2026-12-07-dependencies.md`).
+  Credential Manager, `RegisterHotKey`, GDI capture and display affinity are
+  flat Win32 calls, written by hand. PDF rendering and JPEG use WinRT
+  (`Windows.Data.Pdf`, `Windows.Graphics.Imaging`), which ships with Windows.
+- **The image codec and the readers are async.** WinRT imaging has no
+  synchronous API, and the C# rules forbid `.Result`. `IImageCodec.JpegAsync`
+  and `IPageExtractor.ExtractAsync` replace the Mac's synchronous calls. The
+  size of a stored page image is read from its JPEG header (`JpegHeader`), so
+  answers do not decode images.
+- **Our own resampler.** WASAPI can convert to 16 kHz itself (`AUTOCONVERTPCM`),
+  but its quality is not documented. `PcmConverter` (low-pass, then linear
+  steps) is plain code with tests on macOS: no drift over many buffers, no
+  folding of sound above 8 kHz into the voice band, the first channel of more
+  than two, as on the Mac.
+- **Following the default device lives in Core** (`DeviceFollowingSource`):
+  the Windows part only opens a device and says when the default moved. The
+  retry rule is the Mac's: one more try after 1 s, and a move during that
+  wait counts as a fresh restart.
+- **Loudspeakers asked for every chunk.** The Mac decides once at «Start».
+  Windows 1.0 spec §2.1 follows the playback device, so the recording asks the
+  call-audio device each time (a field, not a Windows call).
+- **Screenshots hide Zmist's windows by display affinity for the capture only**,
+  as Windows 1.0 spec §6.5 says, then restore the previous affinity. The app
+  hands over its window handles; nothing enumerates other windows.
+- **Windows reserved keys.** The Mac refuses ⌘Q, ⌘W, ⌘Tab and the like. On
+  Windows the same check refuses `Ctrl` + C, V, X, Z, Y, A, S, O, N, P, F, W,
+  and `Alt+Tab`, `Alt+F4`, `Alt+Space`, `Ctrl+Esc`, `Win+Shift+S`. The call-app
+  mute keys are Teams `Ctrl+Shift+M` and Zoom `Alt+A`. No default key is in
+  either list (tested).
+- **The probe takes the Soniox key on the command line**, as the brief allows,
+  keeps it in memory only, and prints no part of it.
