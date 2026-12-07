@@ -180,7 +180,7 @@ public static class TextFile
 /// <summary>TXT, code and pasted text: one untitled section.</summary>
 public sealed class PlainTextExtractor : IPageExtractor
 {
-    public Extraction Extract(string path) => new(PagesFrom(TextFile.Read(path)));
+    public Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(new Extraction(PagesFrom(TextFile.Read(path))));
 
     public static List<ExtractedPage> PagesFrom(string text) => TextSplitter.Pages([new TextSplitter.Section("", TextSplitter.Paragraphs(Normalized(text)))]);
 
@@ -191,7 +191,7 @@ public sealed class PlainTextExtractor : IPageExtractor
 /// <summary>Markdown: every <c>#</c> heading starts a section.</summary>
 public sealed class MarkdownExtractor : IPageExtractor
 {
-    public Extraction Extract(string path) => new(PagesFrom(TextFile.Read(path)));
+    public Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(new Extraction(PagesFrom(TextFile.Read(path))));
 
     public static List<ExtractedPage> PagesFrom(string text)
     {

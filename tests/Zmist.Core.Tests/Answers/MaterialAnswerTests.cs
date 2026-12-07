@@ -20,7 +20,7 @@ public class MaterialAnswerTests
 
     private sealed record Setup(PipelineSetup Pipeline, Space Space, long ConversationId, List<long> Ids)
     {
-        public MaterialAnswers Answers(IAnswerProvider provider) => new(Pipeline.Database, Pipeline.Folders, new HashingEmbedder(), provider, new FakeImageCodec());
+        public MaterialAnswers Answers(IAnswerProvider provider) => new(Pipeline.Database, Pipeline.Folders, new HashingEmbedder(), provider);
     }
 
     private static async Task<Setup> SetupAsync(params MaterialSource[] sources)
@@ -137,7 +137,7 @@ public class DetailedAnswerFlowTests
         var fileId = PipelineHarness.Added(await s.Pipeline.AddAsync(new MaterialSource.PastedText("Записка", text), new MaterialOwner.OfSpace(space.Id!.Value)));
         var store = new DatabaseConversationStore(s.Database);
         var conversation = await store.StartConversationAsync(space.Id!.Value, "", DateTimeOffset.UtcNow, recordOnly: false);
-        var materials = new MaterialAnswers(s.Database, s.Folders, new HashingEmbedder(), provider, new FakeImageCodec());
+        var materials = new MaterialAnswers(s.Database, s.Folders, new HashingEmbedder(), provider);
         var coordinator = new AnswerCoordinator(conversation, new AnswerDependencies(provider, store, new DatabaseUsageRecorder(s.Database),
             new DatabaseCostLedger(s.Database), new InMemorySettingsStore(), token => materials.ContextAsync(space, conversation.Id!.Value, token))
         {
@@ -155,7 +155,7 @@ public class DetailedAnswerFlowTests
         var provider = new FakeAnswerProvider([]);
         var (coordinator, database, fileId, _) = await CoordinatorAsync(provider, string.Join("\n\n", Enumerable.Range(1, 80).Select(index => $"# Розділ {index}\n" + FixtureFactory.Prose(index, 4))), DetailedModel.Sonnet);
         var gated = new FakeAnswerProvider([new FakeAnswerProvider.Script.Gated(gate, $"f{fileId}:5", new TokenUsage(InputTokens: 20_000, OutputTokens: 5))]);
-        var materials = new MaterialAnswers(database, new MaterialFolders(FixtureFactory.Folder()), new HashingEmbedder(), gated, new FakeImageCodec());
+        var materials = new MaterialAnswers(database, new MaterialFolders(FixtureFactory.Folder()), new HashingEmbedder(), gated);
         var conversation = await new DatabaseConversationStore(database).ConversationAsync(1);
         var space = (await new DatabaseSpaceStore(database).SpaceAsync(conversation.SpaceId))!;
         var stopping = new AnswerCoordinator(conversation, new AnswerDependencies(gated, new DatabaseConversationStore(database), new DatabaseUsageRecorder(database),
@@ -206,7 +206,7 @@ public class DetailedAnswerFlowTests
         var cited = new FakeAnswerProvider([new FakeAnswerProvider.Script.Cited("Кілька місяців.", $"zmist://f{fileId}/1", Usage)]);
         var conversation = await new DatabaseConversationStore(database).ConversationAsync(1);
         var space = (await new DatabaseSpaceStore(database).SpaceAsync(conversation.SpaceId))!;
-        var materials = new MaterialAnswers(database, new MaterialFolders(FixtureFactory.Folder()), new HashingEmbedder(), cited, new FakeImageCodec());
+        var materials = new MaterialAnswers(database, new MaterialFolders(FixtureFactory.Folder()), new HashingEmbedder(), cited);
         var coordinator = new AnswerCoordinator(conversation, new AnswerDependencies(cited, new DatabaseConversationStore(database), new DatabaseUsageRecorder(database),
             new DatabaseCostLedger(database), new InMemorySettingsStore(), token => materials.ContextAsync(space, conversation.Id!.Value, token))
         {

@@ -230,7 +230,13 @@ public static class FixtureFactory
     }
 
     /// <summary>A stand-in image the <see cref="FakeImageCodec"/> reads: it carries only its size.</summary>
-    public static byte[] Image(int width = 800, int height = 600) => Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $"FAKEIMG:{width}x{height}"));
+    /// <summary>A JPEG of the given size that carries only its frame header: enough for every size check.</summary>
+    public static byte[] Image(int width = 800, int height = 600) =>
+    [
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00,
+        0xFF, 0xC0, 0x00, 0x11, 0x08, (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width,
+        0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9,
+    ];
 
     public static string Zip(IReadOnlyDictionary<string, byte[]> entries, string folder, string name)
     {

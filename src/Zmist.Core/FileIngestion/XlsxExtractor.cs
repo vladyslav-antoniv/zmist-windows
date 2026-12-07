@@ -10,7 +10,9 @@ namespace Zmist.Core.FileIngestion;
 /// </summary>
 public sealed class XlsxExtractor : IPageExtractor
 {
-    public Extraction Extract(string path)
+    public Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(Extract(path));
+
+    public static Extraction Extract(string path)
     {
         using var archive = new OfficeArchive(path);
         var sharedStrings = archive.Data("xl/sharedStrings.xml") is { } strings ? SharedStrings(strings) : [];

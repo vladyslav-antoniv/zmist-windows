@@ -6,7 +6,9 @@ namespace Zmist.Core.FileIngestion;
 /// <summary>PDF with text: one page per PDF page, the text PdfPig finds on it.</summary>
 public sealed class PdfExtractor : IPageExtractor
 {
-    public Extraction Extract(string path)
+    public Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(Extract(path));
+
+    public static Extraction Extract(string path)
     {
         using var document = Open(path);
         return new Extraction([.. document.GetPages().Select(page => new ExtractedPage(page.Number, "", PageText(page)))]);

@@ -101,6 +101,6 @@ public sealed class RasterPdfRenderer : IPdfPageRenderer
         using var document = PdfDocument.Open(pdfPath);
         var box = document.GetPage(pageIndex + 1).MediaBox.Bounds;
         var scale = longSide / Math.Max(box.Width, box.Height);
-        return Task.FromResult(new FakeImageCodec().Jpeg(FixtureFactory.Image(Math.Max(1, (int)(box.Width * scale)), Math.Max(1, (int)(box.Height * scale))), longSide));
+        return new FakeImageCodec().JpegAsync(FixtureFactory.Image(Math.Max(1, (int)(box.Width * scale)), Math.Max(1, (int)(box.Height * scale))), longSide, cancellationToken);
     }
 }

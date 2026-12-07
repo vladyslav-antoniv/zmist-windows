@@ -35,11 +35,11 @@ public class ExtractorTests
     }
 
     [Fact]
-    public void DocxHeadingsTablesAndParagraphs()
+    public async Task DocxHeadingsTablesAndParagraphs()
     {
         var path = FixtureFactory.Docx([("Вимоги", ["Поля 2 см.", "Шрифт 14."]), ("Оформлення", ["Таблиці з підписом."])], FixtureFactory.Folder(),
             [["Параметр", "Значення"], ["Поля", "2 см"]]);
-        var pages = new DocxExtractor(Images).Extract(path).Pages;
+        var pages = (await new DocxExtractor(Images).ExtractAsync(path)).Pages;
         Assert.Equal(["Вимоги", "Оформлення"], pages.Select(page => page.Section));
         Assert.Contains("Параметр | Значення", pages[1].Text, StringComparison.Ordinal);
         Assert.Contains("Поля 2 см.", pages[0].Text, StringComparison.Ordinal);
@@ -54,10 +54,10 @@ public class ExtractorTests
     }
 
     [Fact]
-    public void PptxSlidesInOrderWithNotesAndPictures()
+    public async Task PptxSlidesInOrderWithNotesAndPictures()
     {
         var slides = Enumerable.Range(1, 12).Select(number => ($"Слайд {number}\nПідзаголовок", number == 2 ? "Сказати про батарею" : "", number == 3)).ToList();
-        var pages = new PptxExtractor(Images).Extract(FixtureFactory.Pptx(slides, FixtureFactory.Folder())).Pages;
+        var pages = (await new PptxExtractor(Images).ExtractAsync(FixtureFactory.Pptx(slides, FixtureFactory.Folder()))).Pages;
         Assert.Equal(12, pages.Count);
         Assert.StartsWith("Слайд 10", pages[9].Text, StringComparison.Ordinal);
         Assert.Contains("Speaker notes: Сказати про батарею", pages[1].Text, StringComparison.Ordinal);
@@ -107,7 +107,7 @@ public class ExtractorTests
     public void PdfTextIsReadPerPage()
     {
         var path = FixtureFactory.Pdf([new(FixtureFactory.EnglishProse(1)), new(FixtureFactory.EnglishProse(2))], FixtureFactory.Folder());
-        var pages = new PdfExtractor().Extract(path).Pages;
+        var pages = PdfExtractor.Extract(path).Pages;
         Assert.Equal(2, pages.Count);
         Assert.Contains("Page 2", pages[1].Text, StringComparison.Ordinal);
     }
@@ -128,7 +128,7 @@ public class VisualPageDetectorTests
         var (width, height, scale) = VisualPageDetector.ProbeSize(layout.Width, layout.Height);
         var gray = await new RasterPdfRenderer().RenderGrayAsync(path, 0, width, height);
         var shapes = VisualPageDetector.InkShapes(gray, width, height, scale, layout.TextRectangles);
-        var characters = Graphemes.Count(new PdfExtractor().Extract(path).Pages[0].Text);
+        var characters = Graphemes.Count(PdfExtractor.Extract(path).Pages[0].Text);
         return (VisualPageDetector.IsVisual(characters, shapes, layout.Width, layout.Height), shapes.Count);
     }
 
@@ -192,7 +192,7 @@ public class VisualPageDetectorTests
 
 public class XlsxExtractorTests
 {
-    private static Extraction Extract(IReadOnlyList<Sheet> sheets, string prefix = "") => new XlsxExtractor().Extract(XlsxFixture.Xlsx(sheets, FixtureFactory.Folder(), prefix));
+    private static Extraction Extract(IReadOnlyList<Sheet> sheets, string prefix = "") => XlsxExtractor.Extract(XlsxFixture.Xlsx(sheets, FixtureFactory.Folder(), prefix));
 
     private static readonly Sheet Kinds = new("Бюджет",
     [

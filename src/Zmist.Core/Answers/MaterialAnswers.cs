@@ -11,7 +11,7 @@ using Zmist.Core.Text;
 namespace Zmist.Core.Answers;
 
 /// <summary>The file core behind answers: context, found pages, page selection, the safety net, the tools (1.0 spec §4.1–§4.3).</summary>
-public sealed class MaterialAnswers(AppDatabase database, MaterialFolders folders, IEmbedder embedder, IAnswerProvider provider, IImageCodec images)
+public sealed class MaterialAnswers(AppDatabase database, MaterialFolders folders, IEmbedder embedder, IAnswerProvider provider)
     : IMaterialAnswerSource
 {
     private readonly PageSearch _search = new(database, embedder);
@@ -141,7 +141,7 @@ public sealed class MaterialAnswers(AppDatabase database, MaterialFolders folder
         try
         {
             var data = folders.Read(path);
-            var (width, height) = images.Size(data);
+            var (width, height) = JpegHeader.Size(data);
             return new EncodedImage(data, width, height);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or IngestionException)

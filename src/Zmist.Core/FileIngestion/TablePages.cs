@@ -53,7 +53,7 @@ public static class TablePages
 /// <summary>CSV: one table, paged by <see cref="TablePages"/>.</summary>
 public sealed class CsvExtractor : IPageExtractor
 {
-    public Extraction Extract(string path) => ExtractionFrom(TextFile.Read(path));
+    public Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(ExtractionFrom(TextFile.Read(path)));
 
     public static Extraction ExtractionFrom(string text) => TablePages.ExtractionOf([new TablePages.Table(null, Parse(text))]);
 

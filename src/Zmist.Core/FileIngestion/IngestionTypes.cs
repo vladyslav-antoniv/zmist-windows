@@ -79,7 +79,7 @@ public sealed record Extraction(IReadOnlyList<ExtractedPage> Pages, int? TableRo
 /// <summary>Reads the pages of one format.</summary>
 public interface IPageExtractor
 {
-    Extraction Extract(string path);
+    Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Writes a 2–5 sentence description of a visual page, or transcribes a scan verbatim. Haiku in the app.</summary>
@@ -102,14 +102,12 @@ public interface IEmbedder
     Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Decodes and re-encodes images: WIC on Windows; a fake in the Core tests.</summary>
+/// <summary>Decodes and re-encodes images: <c>Windows.Graphics.Imaging</c> on Windows; a fake in the Core tests.</summary>
 public interface IImageCodec
 {
     /// <summary>The picture as a JPEG at most <paramref name="longSide"/> on its long side, white behind transparency.</summary>
-    EncodedImage Jpeg(byte[] imageData, int longSide);
-
-    /// <summary>The size of an encoded image, without re-encoding it.</summary>
-    (int Width, int Height) Size(byte[] imageData);
+    /// <exception cref="IngestionException">The data is not a picture the codec can decode.</exception>
+    Task<EncodedImage> JpegAsync(byte[] imageData, int longSide, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Renders PDF pages: <c>Windows.Data.Pdf</c> on Windows; a fake in the Core tests.</summary>

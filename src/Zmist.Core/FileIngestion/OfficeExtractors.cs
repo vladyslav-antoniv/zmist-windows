@@ -8,14 +8,20 @@ namespace Zmist.Core.FileIngestion;
 /// <summary>DOCX: paragraphs, headings as sections, tables as rows (1.0 spec §3.8). Embedded pictures become visual pages after the text.</summary>
 public sealed class DocxExtractor(IImageCodec images) : IPageExtractor
 {
-    public Extraction Extract(string path)
+    public async Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default)
     {
-        using var archive = new OfficeArchive(path);
-        var xml = archive.Data("word/document.xml") ?? throw IngestionException.Unreadable("No word/document.xml.");
-        var pages = TextSplitter.Pages(Sections(xml));
-        foreach (var media in archive.Paths.Where(each => each.StartsWith("word/media/", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        List<ExtractedPage> pages;
+        List<byte[]> pictures;
+        using (var archive = new OfficeArchive(path))
         {
-            if (archive.Data(media) is { } data && PictureOf(images, data) is { } image)
+            var xml = archive.Data("word/document.xml") ?? throw IngestionException.Unreadable("No word/document.xml.");
+            pages = TextSplitter.Pages(Sections(xml));
+            pictures = [.. archive.Paths.Where(each => each.StartsWith("word/media/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)
+                .Select(archive.Data).OfType<byte[]>()];
+        }
+        foreach (var data in pictures)
+        {
+            if (await PictureOfAsync(images, data, cancellationToken) is { } image)
             {
                 pages.Add(new ExtractedPage(pages.Count + 1, "", "", image));
             }
@@ -24,11 +30,11 @@ public sealed class DocxExtractor(IImageCodec images) : IPageExtractor
     }
 
     /// <summary>A picture that cannot be decoded is skipped, as on the Mac: the text still counts.</summary>
-    internal static EncodedImage? PictureOf(IImageCodec images, byte[] data)
+    internal static async Task<EncodedImage?> PictureOfAsync(IImageCodec images, byte[] data, CancellationToken cancellationToken)
     {
         try
         {
-            return images.Jpeg(data, Budgets.ImageLongSidePixels);
+            return await images.JpegAsync(data, Budgets.ImageLongSidePixels, cancellationToken);
         }
         catch (IngestionException)
         {
@@ -161,7 +167,20 @@ public sealed class DocxExtractor(IImageCodec images) : IPageExtractor
 /// <summary>PPTX: one page per slide — its text, its speaker notes, its first picture. Slides are not rendered (1.0 spec §3.8).</summary>
 public sealed class PptxExtractor(IImageCodec images) : IPageExtractor
 {
-    public Extraction Extract(string path)
+    public async Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default)
+    {
+        var slides = ReadSlides(path);
+        var pages = new List<ExtractedPage>();
+        foreach (var (text, picture) in slides)
+        {
+            var image = picture is null ? null : await DocxExtractor.PictureOfAsync(images, picture, cancellationToken);
+            pages.Add(new ExtractedPage(pages.Count + 1, "", text, image));
+        }
+        return new Extraction(pages);
+    }
+
+    /// <summary>Each slide's text with its notes, and the bytes of its first picture.</summary>
+    private static List<(string Text, byte[]? Picture)> ReadSlides(string path)
     {
         using var archive = new OfficeArchive(path);
         const string prefix = "ppt/slides/slide";
@@ -171,7 +190,7 @@ public sealed class PptxExtractor(IImageCodec images) : IPageExtractor
             .Where(slide => slide.Number >= 0)
             .OrderBy(slide => slide.Number)
             .ToList();
-        var pages = new List<ExtractedPage>();
+        var read = new List<(string, byte[]?)>();
         foreach (var (_, slide) in slides)
         {
             var text = Text(archive.Data(slide));
@@ -183,14 +202,10 @@ public sealed class PptxExtractor(IImageCodec images) : IPageExtractor
                     text += "\n\nSpeaker notes: " + notes;
                 }
             }
-            EncodedImage? image = null;
-            if (archive.RelationshipTargets(slide, "/image").FirstOrDefault() is { } picture && archive.Data(picture) is { } data)
-            {
-                image = DocxExtractor.PictureOf(images, data);
-            }
-            pages.Add(new ExtractedPage(pages.Count + 1, "", text.Trim(), image));
+            var picture = archive.RelationshipTargets(slide, "/image").FirstOrDefault() is { } picturePath ? archive.Data(picturePath) : null;
+            read.Add((text.Trim(), picture));
         }
-        return new Extraction(pages);
+        return read;
     }
 
     /// <summary>The <c>a:t</c> runs of a slide, one line per <c>a:p</c> paragraph.</summary>
@@ -246,7 +261,7 @@ public sealed class PptxExtractor(IImageCodec images) : IPageExtractor
 /// <summary>JPG, PNG, HEIC: one photo, one visual page.</summary>
 public sealed class ImageExtractor(IImageCodec images) : IPageExtractor
 {
-    public Extraction Extract(string path)
+    public async Task<Extraction> ExtractAsync(string path, CancellationToken cancellationToken = default)
     {
         byte[] data;
         try
@@ -257,6 +272,6 @@ public sealed class ImageExtractor(IImageCodec images) : IPageExtractor
         {
             throw IngestionException.Unreadable(error.Message);
         }
-        return new Extraction([new ExtractedPage(1, "", "", images.Jpeg(data, Budgets.ImageLongSidePixels))]);
+        return new Extraction([new ExtractedPage(1, "", "", await images.JpegAsync(data, Budgets.ImageLongSidePixels, cancellationToken))]);
     }
 }

@@ -54,7 +54,7 @@ public sealed partial class IngestionPipeline
 
     private async Task ExtractTextAsync(Material file, long fileId)
     {
-        var extraction = await Task.Run(() => _formats.ExtractorFor(file.Format).Extract(Deps.Folders.FullPath(file.StoredPath)));
+        var extraction = await Task.Run(() => _formats.ExtractorFor(file.Format).ExtractAsync(Deps.Folders.FullPath(file.StoredPath)));
         if (extraction.Pages.Count == 0)
         {
             throw new IngestionException(IngestionFailure.Empty, "The file has no pages.");
@@ -160,7 +160,7 @@ public sealed partial class IngestionPipeline
             try
             {
                 var data = Deps.Folders.Read(entry.Path);
-                var (width, height) = Deps.Images.Size(data);
+                var (width, height) = JpegHeader.Size(data);
                 var isScan = Graphemes.Count(page.Text) < Budgets.VisualPageMinTextCharacters && file.Format == MaterialFormat.Pdf;
                 var description = await Deps.Describer.DescribeAsync(new ExtractedPage(page.Number, page.Section, page.Text), new EncodedImage(data, width, height), isScan, fileId);
                 await Deps.Database.WriteAsync((db, tx) => AppDatabase.Execute(db, tx, "UPDATE pages SET description = $text WHERE id = $id",
@@ -281,7 +281,7 @@ public sealed partial class IngestionPipeline
             return;
         }
         var data = Deps.Folders.Read(path);
-        var (width, height) = Deps.Images.Size(data);
+        var (width, height) = JpegHeader.Size(data);
         var description = await Deps.Describer.DescribeAsync(new ExtractedPage(page.Number, page.Section, page.Text), new EncodedImage(data, width, height),
             Graphemes.Count(page.Text) < Budgets.VisualPageMinTextCharacters && file.Format == MaterialFormat.Pdf, fileId);
         await UpdateDescriptionCoreAsync(pageId, description);
