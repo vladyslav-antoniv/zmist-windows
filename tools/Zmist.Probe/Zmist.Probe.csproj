@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>Zmist.Probe</RootNamespace>
+    <AssemblyName>Zmist.Probe</AssemblyName>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Zmist.Core\Zmist.Core.csproj" />
+    <ProjectReference Include="..\..\src\Zmist.Windows\Zmist.Windows.csproj" />
+  </ItemGroup>
+
+</Project>
