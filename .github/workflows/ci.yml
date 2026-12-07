@@ -27,7 +27,7 @@ jobs:
       - name: Test Zmist.Core
         shell: bash
         run: |
-          dotnet test tests/Zmist.Core.Tests -c Release 2>&1 | tee core-tests.log
+          dotnet test tests/Zmist.Core.Tests -c Release -- --no-ansi 2>&1 | tee core-tests.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then .github/scripts/report-test-failures.sh core-tests.log; fi
           exit "$status"
@@ -43,14 +43,14 @@ jobs:
       - name: Test Zmist.Core
         shell: bash
         run: |
-          dotnet test tests/Zmist.Core.Tests -c Release 2>&1 | tee core-tests.log
+          dotnet test tests/Zmist.Core.Tests -c Release -- --no-ansi 2>&1 | tee core-tests.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then .github/scripts/report-test-failures.sh core-tests.log; fi
           exit "$status"
       - name: Test Zmist.Windows
         shell: bash
         run: |
-          dotnet test tests/Zmist.Windows.Tests -c Release 2>&1 | tee windows-tests.log
+          dotnet test tests/Zmist.Windows.Tests -c Release -- --no-ansi 2>&1 | tee windows-tests.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then .github/scripts/report-test-failures.sh windows-tests.log; fi
           exit "$status"

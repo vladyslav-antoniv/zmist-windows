@@ -135,8 +135,9 @@ public class AnswerBillingTests
     public async Task TwoQuickPressesInARowSendOneRequest()
     {
         var s = await AnswerHarness.SetupAsync([new FakeAnswerProvider.Script.Answer("Так.", Usage), new FakeAnswerProvider.Script.Answer("Ще раз.", Usage)], Question);
-        var first = Task.Run(() => s.Coordinator.HandleAsync(AnswerHarness.Hotkey(AnswerKind.Quick)));
-        var second = Task.Run(() => s.Coordinator.HandleAsync(AnswerHarness.Hotkey(AnswerKind.Quick)));
+        // Two presses in a row: both are queued before either reaches its first wait, as on the Mac's main actor.
+        var first = s.Coordinator.HandleAsync(AnswerHarness.Hotkey(AnswerKind.Quick));
+        var second = s.Coordinator.HandleAsync(AnswerHarness.Hotkey(AnswerKind.Quick));
         await first;
         await second;
         await WaitUntil(() => s.Coordinator.Cards.LastOrDefault()?.State == AnswerState.Finished);
