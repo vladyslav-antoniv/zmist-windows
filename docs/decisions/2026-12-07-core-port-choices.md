@@ -65,3 +65,32 @@ so `RecordingProblem.CallAudioStopped` exists; its text arrives with the app.
 - **Export labels are passed in.** The Mac reads "Me", "Typed question" and
   the rest from its string catalog inside Core; here the app passes them in
   its language (`MessageLabels`), English by default.
+
+## Stage 4
+
+- **Rendering and images behind two interfaces.** The Mac uses PDFKit and
+  ImageIO inside Core. Here Core defines `IPdfPageRenderer` (a gray probe and
+  a JPEG of a page) and `IImageCodec` (JPEG at a long side, image size);
+  `Zmist.Windows` implements them with `Windows.Data.Pdf` and WIC in stage 5.
+  Core tests use a small rasterizer and a fake codec.
+- **Text boxes as tall as the line.** PDFKit reports a selection by line;
+  PdfPig reports tight glyph boxes, which leave the edges of letters behind
+  as "ink" after masking, and a page of plain text then looks visual. Each
+  word box is widened from 0.3 of the font size below the baseline to one
+  font size above it (`PdfPages.LineBox`). The visual-page tests go red
+  without it.
+- **XML errors are errors.** The Office readers walk the XML node by node; a
+  malformed part or a shared string out of range is an `IngestionException`,
+  never an empty cell.
+- **Vectors filtered before comparing.** Only enabled pages of the asked files
+  are compared (see `2026-12-07-vectors-without-sqlite-vec.md`), so a
+  switched-off page cannot push a real hit out of the top results.
+- **A Mac bug not ported.** The Mac `TextSplitter.split` loops forever when a
+  window's only space is its first character (for example 1,799 letters, a
+  space, then 2,000 letters, with no punctuation): the first part ends
+  before the space, the second window starts with it, the cut lands on that
+  first character, and the rest never gets shorter
+  (`TextSplitter.swift`, `split(longParagraph:limit:)`). The C# splitter looks for a space
+  only after the window's first character
+  (`ALongParagraphWithoutSentenceEndsIsCutAndNeverLoopsForever`). This is a
+  finding for the Mac.
