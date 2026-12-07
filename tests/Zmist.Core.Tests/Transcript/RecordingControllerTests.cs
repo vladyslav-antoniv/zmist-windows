@@ -161,23 +161,16 @@ public class RecordingControllerTests
         var speech = new GatedSpeechProvider(gated: true);
         var source = new GatedAudioSource(Speaker.Me, gated: false);
         var recording = Recording.Controller(database, [source], speech);
-        var order = new EventLog<string>();
-        var starting = Task.Run(async () =>
-        {
-            await recording.StartRecordingAsync(space, "", recordOnly: true, "Them");
-            order.Append("started");
-        });
+        var starting = Task.Run(() => recording.StartRecordingAsync(space, "", recordOnly: true, "Them"));
         await WaitUntil(() => speech.Gate.SleeperCount == 1);
-        var stopping = Task.Run(async () =>
-        {
-            await recording.StopRecordingAsync();
-            order.Append("stopped");
-        });
+        var stopping = Task.Run(() => recording.StopRecordingAsync());
         await Task.Delay(20);
+        Assert.False(stopping.IsCompleted, "the stop waits while the start is on its way");
         speech.Gate.Advance(TimeSpan.FromSeconds(1));
-        await starting;
         await stopping;
-        Assert.Equal(["started", "stopped"], order.All);
+        // Read from the tasks themselves: notes written after each await would race on the thread pool.
+        Assert.True(starting.IsCompleted, "the start finished before the stop did");
+        await starting;
         Assert.False(recording.IsRecording);
         Assert.Equal([Speaker.Me], speech.Finished.All);
         Assert.False(source.IsCapturing);
