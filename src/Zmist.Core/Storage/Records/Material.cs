@@ -18,8 +18,9 @@ public enum MaterialFormat
 /// <summary>File mode (1.0 spec §3.5 «File modes»).</summary>
 public enum ReadingMode
 {
-    ReadsInFull,
+    /// <summary>The default: nothing goes into the cache on a guess.</summary>
     Searched,
+    ReadsInFull,
 }
 
 public enum MaterialStatus

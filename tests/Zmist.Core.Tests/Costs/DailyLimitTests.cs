@@ -1,8 +1,11 @@
 using Zmist.Core.Costs;
+using Zmist.Core.FileIngestion;
 using Zmist.Core.Settings;
 using Zmist.Core.Spaces;
 using Zmist.Core.Storage;
 using Zmist.Core.Storage.Records;
+using Zmist.Core.Tests.Fixtures;
+using Zmist.Core.Tests.Support;
 
 namespace Zmist.Core.Tests.Costs;
 
@@ -81,6 +84,21 @@ public class DailyLimitTests
 
 public class CostLedgerTests
 {
+    [Fact]
+    public async Task PreparingTheConversationsOwnFileIsInItsCosts()
+    {
+        var s = PipelineHarness.Make();
+        var spaceId = await PipelineHarness.SpaceAsync(s.Database);
+        var conversation = await new DatabaseConversationStore(s.Database).StartConversationAsync(spaceId, "", DateTimeOffset.UtcNow, recordOnly: false);
+        var fileId = PipelineHarness.Added(await s.Pipeline.AddAsync(new MaterialSource.PastedText("Вимоги", FixtureFactory.Prose(1)), new MaterialOwner.OfConversation(conversation.Id!.Value)));
+        var spaceFile = PipelineHarness.Added(await s.Pipeline.AddAsync(new MaterialSource.PastedText("Інше", FixtureFactory.Prose(2)), new MaterialOwner.OfSpace(spaceId)));
+        var recorder = new DatabaseUsageRecorder(s.Database);
+        await recorder.RecordUsageAsync(UsageEntry.Create(UsageStep.FileMap, "m", DateTimeOffset.UtcNow, 1, Money.FromDollars(0.02), fileId: fileId));
+        await recorder.RecordUsageAsync(UsageEntry.Create(UsageStep.FileMap, "m", DateTimeOffset.UtcNow, 1, Money.FromDollars(0.5), fileId: spaceFile));
+        var breakdown = await new DatabaseCostLedger(s.Database).BreakdownAsync(conversation.Id!.Value);
+        Assert.Equal(Money.FromDollars(0.02), breakdown.Row(CostGroup.FilePreparation).Total);
+    }
+
     [Fact]
     public async Task UsageIsGroupedIntoTheFourRowsAndSummedPerDay()
     {
