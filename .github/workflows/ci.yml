@@ -25,7 +25,12 @@ jobs:
         with:
           global-json-file: global.json
       - name: Test Zmist.Core
-        run: dotnet test tests/Zmist.Core.Tests -c Release
+        shell: bash
+        run: |
+          dotnet test tests/Zmist.Core.Tests -c Release 2>&1 | tee core-tests.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then .github/scripts/report-test-failures.sh core-tests.log; fi
+          exit "$status"
 
   windows:
     name: Build, test and publish (Windows)
@@ -36,9 +41,19 @@ jobs:
         with:
           global-json-file: global.json
       - name: Test Zmist.Core
-        run: dotnet test tests/Zmist.Core.Tests -c Release
+        shell: bash
+        run: |
+          dotnet test tests/Zmist.Core.Tests -c Release 2>&1 | tee core-tests.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then .github/scripts/report-test-failures.sh core-tests.log; fi
+          exit "$status"
       - name: Test Zmist.Windows
-        run: dotnet test tests/Zmist.Windows.Tests -c Release
+        shell: bash
+        run: |
+          dotnet test tests/Zmist.Windows.Tests -c Release 2>&1 | tee windows-tests.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then .github/scripts/report-test-failures.sh windows-tests.log; fi
+          exit "$status"
       - name: Publish Zmist.App (x64)
         run: dotnet publish src/Zmist.App/Zmist.App.csproj -c Release -r win-x64 -p:Platform=x64 -o out/Zmist-win-x64
       - name: Publish Zmist.App (arm64)
