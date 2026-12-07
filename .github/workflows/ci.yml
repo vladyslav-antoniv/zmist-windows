@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  core-macos:
+    name: Core tests (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Test Zmist.Core
+        run: dotnet test tests/Zmist.Core.Tests -c Release
+
+  windows:
+    name: Build, test and publish (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Test Zmist.Core
+        run: dotnet test tests/Zmist.Core.Tests -c Release
+      - name: Test Zmist.Windows
+        run: dotnet test tests/Zmist.Windows.Tests -c Release
+      - name: Publish Zmist.App (x64)
+        run: dotnet publish src/Zmist.App/Zmist.App.csproj -c Release -r win-x64 -p:Platform=x64 -o out/Zmist-win-x64
+      - name: Publish Zmist.App (arm64)
+        run: dotnet publish src/Zmist.App/Zmist.App.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o out/Zmist-win-arm64
+      - name: Publish Zmist.Probe (x64)
+        run: dotnet publish tools/Zmist.Probe/Zmist.Probe.csproj -c Release -r win-x64 --self-contained -o out/Zmist.Probe-win-x64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Zmist-win-x64
+          path: out/Zmist-win-x64
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Zmist-win-arm64
+          path: out/Zmist-win-arm64
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Zmist.Probe-win-x64
+          path: out/Zmist.Probe-win-x64
+          if-no-files-found: error
