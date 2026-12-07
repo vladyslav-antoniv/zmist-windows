@@ -1,6 +1,7 @@
 using Zmist.Core.Answers;
 using Zmist.Core.Concurrency;
 using Zmist.Core.Costs;
+using Zmist.Core.FileIngestion;
 using Zmist.Core.Spaces;
 using Zmist.Core.Storage.Records;
 
@@ -148,8 +149,31 @@ public sealed class ConversationModel(Conversation conversation, IConversationSt
     public Task AskFromHotkeyAsync(AnswerKind kind, DateTimeOffset now) =>
         Answers?.HandleAsync(new KeyPress(kind, KeyPressOrigin.Hotkey.Instance, now), TakePendingImage, LiveLines) ?? Task.CompletedTask;
 
-    /// <summary>A screenshot only attaches itself; the answer is a separate key (§1.1).</summary>
-    public void AttachSavedImage(PendingImage image) => Mutate(() => _pendingImage = image);
+    /// <summary>
+    /// A screenshot or pasted picture only attaches itself; the answer is a separate key (§1.1). It is
+    /// saved in <c>shots\</c> with an attachment row first; a failed save is a problem in the chat.
+    /// </summary>
+    public async Task AttachImageAsync(PendingImage image, AttachmentKind kind, MaterialFolders folders)
+    {
+        if (Conversation.Id is not { } id)
+        {
+            return;
+        }
+        var path = $"shots/{id}-{Guid.NewGuid():N}.jpg";
+        try
+        {
+            folders.Write(image.Original.Jpeg, path);
+            var attachmentId = await store.InsertAttachmentAsync(new Attachment
+            {
+                ConversationId = id, Kind = kind, Path = path, PixelWidth = image.Original.PixelWidth, PixelHeight = image.Original.PixelHeight,
+            });
+            Mutate(() => _pendingImage = image with { AttachmentId = attachmentId });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            Report(new RecordingProblem.Storage(error.Message));
+        }
+    }
 
     public void DiscardPendingImage() => Mutate(() => _pendingImage = null);
 
