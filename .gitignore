@@ -1,0 +1,49 @@
+# .NET build output
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+*.binlog
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets — never commit (see CLAUDE.md «Security guardrails»)
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.snk
+*.cer
+*.key
+*.pem
+secrets.json
+appsettings.*.local.json
+
+# Personal data — never commit
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.wav
+*.m4a
+*.mp3
+/local/
+/recordings/
+/shots/
+/fixtures-private/
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/
