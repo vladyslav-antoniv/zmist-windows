@@ -1,0 +1,334 @@
+import Foundation
+import GRDB
+import Testing
+@testable import ZmistCore
+
+/// Writes the files Zmist for Windows compares itself against. Runs only when
+/// ZMIST_GOLDEN_DIR names an output folder.
+@Suite struct GoldenFilesTests {
+    static let outputDirectory: URL? = ProcessInfo.processInfo.environment["ZMIST_GOLDEN_DIR"].map { URL(fileURLWithPath: $0) }
+
+    static let callStart = ISO8601DateFormatter().date(from: "2026-12-01T09:30:00Z")!
+    static func at(_ seconds: Double) -> Date { callStart.addingTimeInterval(seconds) }
+
+    static let tricky = "Він сказав: \"12 В\" / 5\tA\\B\u{0001} 😀 \u{2028}кінець <a&b>"
+
+    static let space = Space(
+        id: 1, name: "Навчання", icon: .book,
+        description: "Курсовий проєкт «Метеостанція на STM32».\nВикладач: Іваненко І. І.",
+        aboutMe: "Студент 4 курсу, \"КН-41\". Шлях: C:\\Users\\me / docs",
+        createdAt: callStart, otherSideName: "Викладач"
+    )
+
+    static let context = AnswerContext(
+        space: space,
+        pageMaps: [.text("⟦f1⟧ Пояснювальна записка, 38 pages\np. 13 · block diagram BME280–STM32–ESP32", weight: .counted(40))],
+        readsInFull: [.text("⟦f1:1⟧ Титульна сторінка\n⟦f1:2⟧ Вступ: \(tricky)", weight: .counted(1_200))],
+        conversationMaterials: [.text("⟦f2:1⟧ Вимоги 2026", weight: .counted(30))],
+        sectionMaps: ["p. 10–15 · Hardware: STM32, schematic, power", "p. 16–20 · Software"]
+    )
+
+    static let messages: [StoredMessage] = [
+        StoredMessage(id: 1, conversationId: 1, kind: .utterance, speaker: .them, text: "А скільки він пропрацює?", startedAt: at(62), endedAt: at(64)),
+        StoredMessage(id: 2, conversationId: 1, kind: .utterance, speaker: .me, text: tricky, startedAt: at(65), endedAt: at(66)),
+        StoredMessage(id: 3, conversationId: 1, kind: .typedQuestion, text: "Яка напруга?", startedAt: at(125), endedAt: at(125)),
+    ]
+
+    static let window = ConversationWindow(summary: "Обговорили живлення: 12 В.", utterances: messages)
+
+    static let image = EncodedImage(jpeg: Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01]), pixelWidth: 1280, pixelHeight: 720)
+
+    static let foundPage = ContentBlock.searchResult(
+        source: "zmist://f1/13", title: "Пояснювальна записка.pdf, p. 13", text: "⟦f1:13⟧ Схема живлення: \(tricky)", weight: .counted(300))
+
+    func write(_ name: String, _ data: Data) throws {
+        guard let directory = Self.outputDirectory else { return }
+        let url = directory.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+    }
+
+    func write(_ name: String, text: String) throws {
+        try write(name, Data(text.utf8))
+    }
+
+    func write(_ name: String, json value: JSONValue) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
+        try write(name, try encoder.encode(value) + Data("\n".utf8))
+    }
+
+    @Test func writeRequests() throws {
+        let quick = HaikuPromptLayout.request(
+            purpose: .quickAnswer, context: Self.context, window: Self.window, callStart: Self.callStart,
+            foundPages: [Self.foundPage], screenshot: Self.image, task: Prompts.quickTask(question: "А скільки він пропрацює?"))
+        try write("requests/haiku-quick.json", ClaudeRequestEncoder.body(for: quick, stream: true))
+
+        let selection = HaikuPromptLayout.request(
+            purpose: .pageSelection, context: Self.context, window: Self.window, callStart: Self.callStart,
+            foundPages: [Self.foundPage], task: Prompts.selectionTask(question: ConversationWindow.recentLines(in: Self.messages)))
+        try write("requests/haiku-selection.json", ClaudeRequestEncoder.body(for: selection, stream: true))
+
+        let warm = HaikuPromptLayout.warmRequest(context: Self.context)
+        try write("requests/haiku-warm.json", ClaudeRequestEncoder.body(for: warm, stream: false))
+        try write("requests/haiku-warm-count.json", ClaudeRequestEncoder.countBody(for: warm))
+
+        for model in DetailedModel.allCases {
+            let detailed = DetailedPromptLayout.request(
+                model: model, context: Self.context, window: Self.window, callStart: Self.callStart,
+                pages: [Self.foundPage], pageImages: [Self.image], screenshot: Self.image,
+                question: "А скільки він пропрацює?", tools: AnswerTools.all)
+            try write("requests/detailed-\(model.rawValue).json", ClaudeRequestEncoder.body(for: detailed, stream: true))
+        }
+
+        let round = ClaudeRequest(
+            purpose: .detailedAnswer, model: .sonnet, maxTokens: 1_000,
+            system: [.text(Prompts.detailedInstruction)],
+            messages: [
+                ClaudeMessage(role: .user, content: [.text("Питання / question")]),
+                ClaudeMessage(role: .assistant, content: [
+                    .thinking(text: "Need page 14.", signature: "c2lnbmF0dXJl+/="),
+                    .toolUse(id: "toolu_01", name: "open_pages", inputJSON: #"{"pages":"f1:14"}"#),
+                    .toolUse(id: "toolu_02", name: "search", inputJSON: ""),
+                ]),
+                ClaudeMessage(role: .user, content: [
+                    .toolResult(toolUseId: "toolu_01", content: [Self.foundPage], isError: false),
+                    .toolResult(toolUseId: "toolu_02", content: [.text("The tool failed: x")], isError: true),
+                    .text(AnswerTools.noMoreTools),
+                ]),
+            ],
+            tools: AnswerTools.all)
+        try write("requests/detailed-tool-round.json", ClaudeRequestEncoder.body(for: round, stream: true))
+    }
+
+    @Test func writePrompts() throws {
+        let prompts: [(String, String)] = [
+            ("shared-haiku-instruction", Prompts.sharedHaikuInstruction),
+            ("space", Prompts.space(Self.space)),
+            ("quick-task", Prompts.quickTask(question: "А скільки він пропрацює?")),
+            ("selection-task", Prompts.selectionTask(question: "line one\nline two")),
+            ("work-tools-instruction", Prompts.workToolsInstruction),
+            ("detailed-instruction", Prompts.detailedInstruction),
+            ("detailed-question", Prompts.detailedQuestion("А скільки він пропрацює?")),
+            ("earlier-screenshot", Prompts.earlierScreenshot),
+            ("summary-instruction", Prompts.summaryInstruction),
+            ("after-call-summary-instruction", Prompts.afterCallSummaryInstruction),
+            ("after-call-summary-task-without-earlier", Prompts.afterCallSummaryTask(earlier: "", transcript: "[00:01] Me: Так.")),
+            ("after-call-summary-task-with-earlier", Prompts.afterCallSummaryTask(earlier: "Раніше.", transcript: "[00:01] Me: Так.")),
+            ("summary-task-first", Prompts.summaryTask(previous: "", transcript: "[00:01] Me: Так.")),
+            ("summary-task-next", Prompts.summaryTask(previous: "Раніше.", transcript: "[00:01] Me: Так.")),
+            ("summary-header", Prompts.summaryHeader("Підсумок.")),
+            ("transcript-header", Prompts.transcriptHeader("[00:01] Me: Так.")),
+            ("transcript", Self.window.transcript(since: Self.callStart)),
+            ("no-more-tools", AnswerTools.noMoreTools),
+            ("preparation-describe", PreparationPrompts.describe),
+            ("preparation-transcribe", PreparationPrompts.transcribe),
+            ("preparation-map", PreparationPrompts.map),
+        ]
+        for (name, text) in prompts { try write("prompts/\(name).txt", text: text) }
+        try write("prompts/tools.json", json: .array(AnswerTools.all.map {
+            .object([("name", .string($0.name)), ("description", .string($0.description)), ("input_schema", .string($0.inputSchemaJSON))])
+        }))
+    }
+
+    @Test func writePricing() throws {
+        func rates(_ r: Pricing.TokenRates) -> JSONValue {
+            .object([("input", .number(Double(r.input))), ("cacheWrite5m", .number(Double(r.cacheWrite5m))),
+                     ("cacheWrite1h", .number(Double(r.cacheWrite1h))), ("cacheRead", .number(Double(r.cacheRead))),
+                     ("output", .number(Double(r.output)))])
+        }
+        let usages: [TokenUsage] = [
+            TokenUsage(inputTokens: 900, cacheReadTokens: 40_000, outputTokens: 30),
+            TokenUsage(inputTokens: 60_001, cacheWrite1hTokens: 40_000, outputTokens: 400),
+            TokenUsage(inputTokens: 9_000, cacheWrite5mTokens: 7, cacheWrite1hTokens: 3, cacheReadTokens: 11, outputTokens: 400),
+        ]
+        var prices: [JSONValue] = []
+        for model in ClaudeModel.allCases {
+            for usage in usages {
+                prices.append(.object([
+                    ("model", .string(model.rawValue)), ("inputTokens", .number(Double(usage.inputTokens))),
+                    ("cacheWrite5mTokens", .number(Double(usage.cacheWrite5mTokens))), ("cacheWrite1hTokens", .number(Double(usage.cacheWrite1hTokens))),
+                    ("cacheReadTokens", .number(Double(usage.cacheReadTokens))), ("outputTokens", .number(Double(usage.outputTokens))),
+                    ("priceNanodollars", .number(Double(Pricing.price(of: usage, model: model).nanodollars))),
+                ]))
+            }
+        }
+        let transcription: [JSONValue] = [0, 1, 14, 15, 1_000, 3_600_000, 7_654_321].map { ms in
+            .object([("streamMilliseconds", .number(Double(ms))),
+                     ("priceNanodollars", .number(Double(Pricing.transcriptionPrice(streamMilliseconds: Int64(ms)).nanodollars)))])
+        }
+        let formatted: [JSONValue] = [0, 1, 200_000, 1_000_000, 10_000_000, 120_000_000, 505_000, 4_000_000_000, 4_500_000_000, 12_345_678].map { n in
+            .object([("nanodollars", .number(Double(n))), ("formatted", .string(Money(nanodollars: Int64(n)).formatted))])
+        }
+        try write("pricing.json", json: .object([
+            ("haikuLongPromptThreshold", .number(Double(Pricing.haikuLongPromptThreshold))),
+            ("haikuBase", rates(Pricing.haikuBase)), ("haikuLong", rates(Pricing.haikuLong)),
+            ("sonnet", rates(Pricing.sonnet)), ("opus", rates(Pricing.opus)),
+            ("sonioxPerStreamHourNanodollars", .number(Double(Pricing.sonioxPerStreamHour.nanodollars))),
+            ("prices", .array(prices)), ("transcription", .array(transcription)), ("formatted", .array(formatted)),
+        ]))
+    }
+
+    @Test func writeBudgets() throws {
+        func ms(_ d: Duration) -> JSONValue { .number(Double(d.components.seconds * 1_000 + d.components.attoseconds / 1_000_000_000_000_000)) }
+        func n(_ v: Int) -> JSONValue { .number(Double(v)) }
+        func d(_ v: Double) -> JSONValue { .number(v) }
+        try write("budgets.json", json: .object([
+            ("readsInFullTokens", n(Budgets.readsInFullTokens)),
+            ("haikuMaxInputTokens", n(Budgets.haikuMaxInputTokens)),
+            ("haikuCacheTTLMs", ms(Budgets.haikuCacheTTL)),
+            ("quickAnswerMaxTokens", n(Budgets.quickAnswerMaxTokens)),
+            ("pageSelectionMaxTokens", n(Budgets.pageSelectionMaxTokens)),
+            ("detailedAnswerMaxTokensHaiku", n(Budgets.detailedAnswerMaxTokens(for: .haiku))),
+            ("detailedAnswerMaxTokensSonnet", n(Budgets.detailedAnswerMaxTokens(for: .sonnet))),
+            ("detailedAnswerMaxTokensOpus", n(Budgets.detailedAnswerMaxTokens(for: .opus))),
+            ("questionMinimumWords", n(Budgets.questionMinimumWords)),
+            ("retrievalLines", n(Budgets.retrievalLines)),
+            ("questionLookBackMs", ms(Budgets.questionLookBack)),
+            ("quickConversationWindowMs", ms(Budgets.quickConversationWindow)),
+            ("detailedConversationWindowMs", ms(Budgets.detailedConversationWindow)),
+            ("rollingSummaryIntervalMs", ms(Budgets.rollingSummaryInterval)),
+            ("summaryCheckIntervalMs", ms(Budgets.summaryCheckInterval)),
+            ("quickSearchPages", n(Budgets.quickSearchPages)),
+            ("selectionSearchSnippets", n(Budgets.selectionSearchSnippets)),
+            ("snippetCharacters", n(Budgets.snippetCharacters)),
+            ("selectionMaxPages", n(Budgets.selectionMaxPages)),
+            ("safetyNetSearchPages", n(Budgets.safetyNetSearchPages)),
+            ("detailedPagesTokenCeiling", n(Budgets.detailedPagesTokenCeiling)),
+            ("widerMaxPages", n(Budgets.widerMaxPages)),
+            ("neighborPagesAllowance", n(Budgets.neighborPagesAllowance)),
+            ("detailedToolRounds", n(Budgets.detailedToolRounds)),
+            ("rollingSummaryMaxTokens", n(Budgets.rollingSummaryMaxTokens)),
+            ("afterCallSummaryMaxTokens", n(Budgets.afterCallSummaryMaxTokens)),
+            ("afterCallTranscriptMaxCharacters", n(Budgets.afterCallTranscriptMaxCharacters)),
+            ("haikuMinimumCacheableTokens", n(Budgets.haikuMinimumCacheableTokens)),
+            ("automaticRetries", n(Budgets.automaticRetries)),
+            ("automaticRetryDelayMs", ms(Budgets.automaticRetryDelay)),
+            ("spaceMaxFiles", n(Budgets.spaceMaxFiles)),
+            ("fileMaxBytes", n(Budgets.fileMaxBytes)),
+            ("spaceTextMaxCharacters", n(Budgets.spaceTextMaxCharacters)),
+            ("otherSideNameMaxCharacters", n(Budgets.otherSideNameMaxCharacters)),
+            ("textPartTokens", n(Budgets.textPartTokens)),
+            ("chunkTokens", n(Budgets.chunkTokens)),
+            ("mapPartMaxTokens", n(Budgets.mapPartMaxTokens)),
+            ("descriptionParallelRequests", n(Budgets.descriptionParallelRequests)),
+            ("descriptionMaxTokens", n(Budgets.descriptionMaxTokens)),
+            ("mapMaxTokensFor0Pages", n(Budgets.mapMaxTokens(pages: 0))),
+            ("mapMaxTokensFor38Pages", n(Budgets.mapMaxTokens(pages: 38))),
+            ("descriptionEstimateInputTokens", n(Budgets.descriptionEstimateInputTokens)),
+            ("descriptionEstimateOutputTokens", n(Budgets.descriptionEstimateOutputTokens)),
+            ("pagesPerCountRequest", n(Budgets.pagesPerCountRequest)),
+            ("embeddingBatch", n(Budgets.embeddingBatch)),
+            ("preparationConfirmAboveNanodollars", .number(Double(Budgets.preparationConfirmAbove.nanodollars))),
+            ("visualPageMinTextCharacters", n(Budgets.visualPageMinTextCharacters)),
+            ("visualPageShapeBoxShare", d(Budgets.visualPageShapeBoxShare)),
+            ("visualPageRuleMaxThicknessPoints", d(Budgets.visualPageRuleMaxThicknessPoints)),
+            ("visualPageBorderCoverage", d(Budgets.visualPageBorderCoverage)),
+            ("visualPageMarginShare", d(Budgets.visualPageMarginShare)),
+            ("visualPageSmallShapeShare", d(Budgets.visualPageSmallShapeShare)),
+            ("visualPageSpeckPixels", n(Budgets.visualPageSpeckPixels)),
+            ("imageLongSidePixels", n(Budgets.imageLongSidePixels)),
+            ("splitCharactersPerToken", n(Budgets.splitCharactersPerToken)),
+            ("jpegQuality", d(Budgets.jpegQuality)),
+            ("inkProbeLongSidePixels", n(Budgets.inkProbeLongSidePixels)),
+            ("tableRowsPerPage", n(Budgets.tableRowsPerPage)),
+            ("tableMaxRows", n(Budgets.tableMaxRows)),
+            ("conservativeCharactersPerToken", n(Budgets.conservativeCharactersPerToken)),
+            ("imagePixelsPerToken", n(Budgets.imagePixelsPerToken)),
+            ("audioSampleRate", n(Budgets.audioSampleRate)),
+            ("microphoneVoiceProcessing", .bool(Budgets.microphoneVoiceProcessing)),
+            ("loudspeakerEchoTailMs", ms(Budgets.loudspeakerEchoTail)),
+            ("microphoneRestartRetryDelayMs", ms(Budgets.microphoneRestartRetryDelay)),
+            ("audioArrivalDeadlineMs", ms(Budgets.audioArrivalDeadline)),
+            ("debugMeterIntervalMs", ms(Budgets.debugMeterInterval)),
+            ("debugLogMaxBytes", n(Budgets.debugLogMaxBytes)),
+            ("debugLogKeptBytes", n(Budgets.debugLogKeptBytes)),
+            ("converterEmptyOutputsReported", n(Budgets.converterEmptyOutputsReported)),
+            ("sonioxPingIntervalMs", ms(Budgets.sonioxPingInterval)),
+            ("sonioxReconnectWindowMs", ms(Budgets.sonioxReconnectWindow)),
+            ("sonioxFinishTimeoutMs", ms(Budgets.sonioxFinishTimeout)),
+            ("sonioxResendBufferMs", ms(Budgets.sonioxResendBuffer)),
+            ("sonioxContextMaxCharacters", n(Budgets.sonioxContextMaxCharacters)),
+            ("audioMessageDurationMs", ms(Budgets.audioMessageDuration)),
+            ("sonioxStreamRolloverMs", ms(Budgets.sonioxStreamRollover)),
+            ("sonioxStreamForcedRolloverMs", ms(Budgets.sonioxStreamForcedRollover)),
+            ("utteranceMergeGapMs", ms(Budgets.utteranceMergeGap)),
+            ("otherSideSilenceHintMs", ms(Budgets.otherSideSilenceHint)),
+            ("otherSideSilenceCheckIntervalMs", ms(Budgets.otherSideSilenceCheckInterval)),
+            ("echoWindowMs", ms(Budgets.echoWindow)),
+            ("echoWordOverlap", d(Budgets.echoWordOverlap)),
+            ("echoMinimumWords", n(Budgets.echoMinimumWords)),
+            ("gateFrameDurationMs", ms(Budgets.gateFrameDuration)),
+            ("gateVoiceThresholdDBFS", d(Budgets.gateVoiceThresholdDBFS)),
+            ("gateMinimumVoiceMs", ms(Budgets.gateMinimumVoice)),
+            ("gatePreRollMs", ms(Budgets.gatePreRoll)),
+            ("gateHangoverMs", ms(Budgets.gateHangover)),
+            ("embeddingDimensions", n(Budgets.embeddingDimensions)),
+            ("embeddingMaxTokens", n(Budgets.embeddingMaxTokens)),
+            ("searchCandidatesPerResult", n(Budgets.searchCandidatesPerResult)),
+            ("vectorOverfetch", n(Budgets.vectorOverfetch)),
+            ("minimumSearchWordLength", n(Budgets.minimumSearchWordLength)),
+            ("stemmingMinimumWordLength", n(Budgets.stemmingMinimumWordLength)),
+            ("rankFusionK", n(Budgets.rankFusionK)),
+            ("estimateConversationTokens", n(Budgets.estimateConversationTokens)),
+            ("evaluationRequiredHitRate", d(Budgets.evaluationRequiredHitRate)),
+            ("defaultDailyLimitNanodollars", .number(Double(Budgets.defaultDailyLimit.nanodollars))),
+            ("dailyLimitWarningShare", d(Budgets.dailyLimitWarningShare)),
+        ]))
+    }
+
+    @Test func writeSonioxMessages() throws {
+        let full = SpeechContext(terms: ["STM32", "BME280", "ESP32", ""], topic: "Захист курсового / 2026", description: "Опис \(Self.tricky)")
+        try write("soniox/start-with-context.json", JSONEncoder().encode(SonioxStartRequest(context: full)))
+        try write("soniox/start-without-context.json", JSONEncoder().encode(SonioxStartRequest(context: SpeechContext())))
+        let long = SpeechContext(terms: [String(repeating: "т", count: 5_990), "ab", "abcdefghijk", "c"], topic: "тема", description: "опис")
+        try write("soniox/start-trimmed-context.json", JSONEncoder().encode(SonioxStartRequest(context: long)))
+        try write("soniox/reconnect.json", text: try SonioxControl.reconnect(token: "tok/en+1", lastSeq: 41).encoded())
+        try write("soniox/ping.json", text: try SonioxControl.ping(id: 7).encoded())
+        try write("soniox/finalize.json", text: try SonioxControl.finalize.encoded())
+    }
+
+    @Test func writeExports() async throws {
+        let (database, id) = try await ExportFixture.make()
+        let export = ConversationExport(database: database)
+        try write("export/simple.json", try await export.json(conversationId: id, format: .simple))
+        try write("export/full.json", try await export.json(conversationId: id, format: .full))
+    }
+
+    @Test func writeSchema() throws {
+        let database = try AppDatabase.inMemory()
+        let (objects, migrations) = try database.writer.read { db in
+            (try Row.fetchAll(db, sql: "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"),
+             try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid"))
+        }
+        var text = "-- migrations, in order\n" + migrations.map { "-- \($0)" }.joined(separator: "\n") + "\n\n"
+        for row in objects {
+            let type: String = row["type"]
+            let name: String = row["name"]
+            let sql: String? = row["sql"]
+            text += "-- \(type) \(name)\n\(sql ?? "(no sql)");\n\n"
+        }
+        try write("schema.sql", text: text)
+    }
+
+    @Test func writeEncoderEdgeCases() throws {
+        var controls = ""
+        for code in 0..<0x20 { controls.unicodeScalars.append(Unicode.Scalar(UInt8(code))) }
+        controls += "\u{7F}\u{85}\u{2028}\u{2029}\u{FEFF}/\\\"é"
+        let value = JSONValue.object([
+            ("controls", .string(controls)),
+            ("emptyArray", .array([])),
+            ("emptyObject", .object([])),
+            ("numbers", .array([.number(0), .number(1), .number(-3), .number(0.8), .number(0.1), .number(1e15), .number(1234567.25), .number(0.0001), .number(4_500_000_000)])),
+            ("nested", .array([.object([("b", .bool(true)), ("a", .null)])])),
+            ("B", .string("upper")), ("a_b", .string("underscore")), ("aB", .string("camel")), ("a", .string("plain")),
+        ])
+        for (name, options) in [("compact-sorted", JSONEncoder.OutputFormatting([.sortedKeys, .withoutEscapingSlashes])),
+                                ("pretty-sorted", JSONEncoder.OutputFormatting([.sortedKeys, .prettyPrinted, .withoutEscapingSlashes])),
+                                ("compact-default", JSONEncoder.OutputFormatting([.sortedKeys]))] {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = options
+            try write("encoder/\(name).json", try encoder.encode(value))
+        }
+    }
+}

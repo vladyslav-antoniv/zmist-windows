@@ -1,0 +1,34 @@
+{
+  "endedAt" : "2026-12-01T10:17:00Z",
+  "format" : "zmist.conversation.simple",
+  "messages" : [
+    {
+      "at" : "2026-12-01T09:31:02Z",
+      "label" : "Викладач",
+      "text" : "А скільки він пропрацює?",
+      "who" : "them"
+    },
+    {
+      "at" : "2026-12-01T09:31:05Z",
+      "label" : "Me",
+      "text" : "Хвилинку.",
+      "who" : "me"
+    },
+    {
+      "at" : "2026-12-01T09:31:07Z",
+      "label" : "Typed question",
+      "text" : "Яка напруга?",
+      "who" : "question"
+    },
+    {
+      "at" : "2026-12-01T09:31:09Z",
+      "label" : "Quick answer",
+      "text" : "Близько чотирьох місяців.",
+      "who" : "zmist"
+    }
+  ],
+  "space" : "Навчання",
+  "startedAt" : "2026-12-01T09:30:00Z",
+  "topic" : "Захист курсового",
+  "version" : 1
+}

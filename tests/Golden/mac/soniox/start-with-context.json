@@ -1,0 +1,1 @@
+{"language_hints":["uk","en"],"num_channels":1,"audio_format":"pcm_s16le","context":{"text":"Опис Він сказав: \"12 В\" \/ 5\tA\\B\u0001 😀  кінець <a&b>","terms":["STM32","BME280","ESP32"],"general":[{"value":"Захист курсового \/ 2026","key":"topic"}]},"sample_rate":16000,"enable_endpoint_detection":true,"enable_reconnect":true,"model":"stt-rt-v6"}

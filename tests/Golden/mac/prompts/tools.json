@@ -1,0 +1,12 @@
+[
+  {
+    "description" : "Open original pages by tag when the pages you have do not hold the answer but the map shows where it is. Example: \"f1:12,f1:13\".",
+    "input_schema" : "{\"type\":\"object\",\"properties\":{\"pages\":{\"type\":\"string\",\"description\":\"Page tags, comma separated\"}},\"required\":[\"pages\"],\"additionalProperties\":false}",
+    "name" : "open_pages"
+  },
+  {
+    "description" : "Search the user's files for words when no page you have covers the question.",
+    "input_schema" : "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"additionalProperties\":false}",
+    "name" : "search"
+  }
+]

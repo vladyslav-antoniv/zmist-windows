@@ -1,0 +1,187 @@
+{
+  "formatted" : [
+    {
+      "formatted" : "$0",
+      "nanodollars" : 0
+    },
+    {
+      "formatted" : "$0.0000",
+      "nanodollars" : 1
+    },
+    {
+      "formatted" : "$0.0002",
+      "nanodollars" : 200000
+    },
+    {
+      "formatted" : "$0.0010",
+      "nanodollars" : 1000000
+    },
+    {
+      "formatted" : "$0.01",
+      "nanodollars" : 10000000
+    },
+    {
+      "formatted" : "$0.12",
+      "nanodollars" : 120000000
+    },
+    {
+      "formatted" : "$0.0005",
+      "nanodollars" : 505000
+    },
+    {
+      "formatted" : "$4",
+      "nanodollars" : 4000000000
+    },
+    {
+      "formatted" : "$4.50",
+      "nanodollars" : 4500000000
+    },
+    {
+      "formatted" : "$0.01",
+      "nanodollars" : 12345678
+    }
+  ],
+  "haikuBase" : {
+    "output" : 500,
+    "cacheWrite1h" : 200,
+    "cacheRead" : 10,
+    "input" : 100,
+    "cacheWrite5m" : 125
+  },
+  "prices" : [
+    {
+      "cacheReadTokens" : 40000,
+      "inputTokens" : 900,
+      "cacheWrite5mTokens" : 0,
+      "outputTokens" : 30,
+      "priceNanodollars" : 505000,
+      "cacheWrite1hTokens" : 0,
+      "model" : "claude-haiku-5-5"
+    },
+    {
+      "cacheReadTokens" : 0,
+      "inputTokens" : 60001,
+      "cacheWrite5mTokens" : 0,
+      "outputTokens" : 400,
+      "priceNanodollars" : 71000500,
+      "cacheWrite1hTokens" : 40000,
+      "model" : "claude-haiku-5-5"
+    },
+    {
+      "cacheReadTokens" : 11,
+      "inputTokens" : 9000,
+      "cacheWrite5mTokens" : 7,
+      "outputTokens" : 400,
+      "priceNanodollars" : 1101585,
+      "cacheWrite1hTokens" : 3,
+      "model" : "claude-haiku-5-5"
+    },
+    {
+      "cacheReadTokens" : 40000,
+      "inputTokens" : 900,
+      "cacheWrite5mTokens" : 0,
+      "outputTokens" : 30,
+      "priceNanodollars" : 6100000,
+      "cacheWrite1hTokens" : 0,
+      "model" : "claude-sonnet-5-5"
+    },
+    {
+      "cacheReadTokens" : 0,
+      "inputTokens" : 60001,
+      "cacheWrite5mTokens" : 0,
+      "outputTokens" : 400,
+      "priceNanodollars" : 284002000,
+      "cacheWrite1hTokens" : 40000,
+      "model" : "claude-sonnet-5-5"
+    },
+    {
+      "cacheReadTokens" : 11,
+      "inputTokens" : 9000,
+      "cacheWrite5mTokens" : 7,
+      "outputTokens" : 400,
+      "priceNanodollars" : 22030600,
+      "cacheWrite1hTokens" : 3,
+      "model" : "claude-sonnet-5-5"
+    },
+    {
+      "cacheReadTokens" : 40000,
+      "inputTokens" : 900,
+      "cacheWrite5mTokens" : 0,
+      "outputTokens" : 30,
+      "priceNanodollars" : 12200000,
+      "cacheWrite1hTokens" : 0,
+      "model" : "claude-opus-5-5"
+    },
+    {
+      "cacheReadTokens" : 0,
+      "inputTokens" : 60001,
+      "cacheWrite5mTokens" : 0,
+      "outputTokens" : 400,
+      "priceNanodollars" : 568004000,
+      "cacheWrite1hTokens" : 40000,
+      "model" : "claude-opus-5-5"
+    },
+    {
+      "cacheReadTokens" : 11,
+      "inputTokens" : 9000,
+      "cacheWrite5mTokens" : 7,
+      "outputTokens" : 400,
+      "priceNanodollars" : 44061200,
+      "cacheWrite1hTokens" : 3,
+      "model" : "claude-opus-5-5"
+    }
+  ],
+  "opus" : {
+    "output" : 20000,
+    "cacheWrite1h" : 8000,
+    "cacheRead" : 200,
+    "input" : 4000,
+    "cacheWrite5m" : 5000
+  },
+  "transcription" : [
+    {
+      "streamMilliseconds" : 0,
+      "priceNanodollars" : 0
+    },
+    {
+      "streamMilliseconds" : 1,
+      "priceNanodollars" : 33
+    },
+    {
+      "streamMilliseconds" : 14,
+      "priceNanodollars" : 467
+    },
+    {
+      "priceNanodollars" : 500,
+      "streamMilliseconds" : 15
+    },
+    {
+      "priceNanodollars" : 33333,
+      "streamMilliseconds" : 1000
+    },
+    {
+      "priceNanodollars" : 120000000,
+      "streamMilliseconds" : 3600000
+    },
+    {
+      "priceNanodollars" : 255144033,
+      "streamMilliseconds" : 7654321
+    }
+  ],
+  "haikuLong" : {
+    "output" : 2500,
+    "cacheWrite1h" : 1000,
+    "cacheRead" : 50,
+    "input" : 500,
+    "cacheWrite5m" : 625
+  },
+  "sonnet" : {
+    "output" : 10000,
+    "cacheWrite1h" : 4000,
+    "cacheRead" : 100,
+    "input" : 2000,
+    "cacheWrite5m" : 2500
+  },
+  "sonioxPerStreamHourNanodollars" : 120000000,
+  "haikuLongPromptThreshold" : 100000
+}
