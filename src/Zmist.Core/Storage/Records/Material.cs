@@ -16,7 +16,7 @@ public enum MaterialFormat
 }
 
 /// <summary>File mode (1.0 spec §3.5 «File modes»).</summary>
-public enum FileMode
+public enum ReadingMode
 {
     ReadsInFull,
     Searched,
@@ -63,12 +63,12 @@ public static class MaterialValues
         _ => throw new FormatException($"Unknown material format '{stored}'."),
     };
 
-    public static string Stored(this FileMode mode) => mode == FileMode.ReadsInFull ? "reads_in_full" : "searched";
+    public static string Stored(this ReadingMode mode) => mode == ReadingMode.ReadsInFull ? "reads_in_full" : "searched";
 
-    public static FileMode ParseMode(string stored) => stored switch
+    public static ReadingMode ParseMode(string stored) => stored switch
     {
-        "reads_in_full" => FileMode.ReadsInFull,
-        "searched" => FileMode.Searched,
+        "reads_in_full" => ReadingMode.ReadsInFull,
+        "searched" => ReadingMode.Searched,
         _ => throw new FormatException($"Unknown file mode '{stored}'."),
     };
 
@@ -97,7 +97,7 @@ public sealed record Material
     public required string StoredPath { get; init; }
     /// <summary><c>null</c> until counted with <c>count_tokens</c>.</summary>
     public int? WeightTokens { get; init; }
-    public FileMode Mode { get; init; } = FileMode.Searched;
+    public ReadingMode Mode { get; init; } = ReadingMode.Searched;
     public bool ModeChosenByUser { get; init; }
     public MaterialStatus Status { get; init; } = MaterialStatus.Processing;
     /// <summary>The last pipeline step that finished (1.0 spec §3.3 «Pipeline»).</summary>
