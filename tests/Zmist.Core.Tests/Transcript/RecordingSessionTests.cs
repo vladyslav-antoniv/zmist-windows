@@ -42,6 +42,15 @@ public sealed class ScriptedAudioSource(Speaker channel, IReadOnlyList<AudioChun
         return Task.CompletedTask;
     }
 
+    /// <summary>Delivers one more chunk after the start.</summary>
+    public void Push(AudioChunk chunk)
+    {
+        lock (_lock)
+        {
+            _stream?.Writer.TryWrite(chunk);
+        }
+    }
+
     /// <summary>The device went away and could not be restarted: the stream ends before «Stop».</summary>
     public void GiveUp()
     {
@@ -59,7 +68,7 @@ public class RecordingSessionTests
 
     private sealed record Harness(AppDatabase Database, long ConversationId, RecordingSession Session, EventLog<RecordingUpdate> Updates, Task Reader);
 
-    private static async Task<Harness> StartAsync(IReadOnlyList<IAudioSource> sources, ISpeechProvider speech, bool start = true, bool suppressesEcho = false)
+    private static async Task<Harness> StartAsync(IReadOnlyList<IAudioSource> sources, ISpeechProvider speech, bool start = true, Func<bool>? suppressesEcho = null)
     {
         var database = AppDatabase.InMemory();
         var conversationId = await Words.NewConversationAsync(database, Start);
@@ -240,11 +249,38 @@ public class RecordingSessionTests
         var harness = await StartAsync(
             [new ScriptedAudioSource(Speaker.Them, [new AudioChunk(Speaker.Them, Tone(1_000), TimeSpan.Zero)]),
              new ScriptedAudioSource(Speaker.Me, [new AudioChunk(Speaker.Me, Tone(500), TimeSpan.FromMilliseconds(500))])],
-            speech, suppressesEcho: true);
+            speech, suppressesEcho: () => true);
         await WaitUntil(() => speech.Sent.All.Any(sent => sent.Channel == Speaker.Them));
         await harness.Session.StopAsync();
         Assert.Contains(speech.Sent.All, sent => sent.Channel == Speaker.Them);
         Assert.DoesNotContain(speech.Sent.All, sent => sent.Channel == Speaker.Me);
+    }
+
+    [Fact]
+    public async Task MovingFromHeadphonesToLoudspeakersStartsMutingTheMicrophoneMidCall()
+    {
+        var speech = new ListeningSpeech();
+        var loudspeakers = false;
+        var them = new ScriptedAudioSource(Speaker.Them);
+        var me = new ScriptedAudioSource(Speaker.Me);
+        var harness = await StartAsync([them, me], speech, suppressesEcho: () => Volatile.Read(ref loudspeakers));
+        bool VoicedFromMe(TimeSpan from, TimeSpan to) =>
+            speech.Sent.All.Any(sent => sent.Channel == Speaker.Me && sent.Chunk.CapturedAt >= from && sent.Chunk.CapturedAt < to && VoiceActivityGate.IsVoiced(sent.Chunk.Samples));
+        them.Push(new AudioChunk(Speaker.Them, Tone(1_000), TimeSpan.Zero));
+        await WaitUntil(() => speech.Sent.All.Any(sent => sent.Channel == Speaker.Them));
+        me.Push(new AudioChunk(Speaker.Me, Tone(500), TimeSpan.FromMilliseconds(500)));
+        await WaitUntil(() => VoicedFromMe(TimeSpan.Zero, TimeSpan.FromSeconds(1)));
+        Assert.True(VoicedFromMe(TimeSpan.Zero, TimeSpan.FromSeconds(1)), "on headphones the microphone is heard");
+
+        Volatile.Write(ref loudspeakers, true);
+        them.Push(new AudioChunk(Speaker.Them, Tone(1_000), TimeSpan.FromSeconds(4)));
+        await WaitUntil(() => speech.Sent.All.Any(sent => sent.Channel == Speaker.Them && sent.Chunk.CapturedAt >= TimeSpan.FromSeconds(4)));
+        me.Push(new AudioChunk(Speaker.Me, Tone(500), TimeSpan.FromSeconds(4.5)));
+        me.Push(new AudioChunk(Speaker.Me, Tone(500), TimeSpan.FromSeconds(10)));
+        await WaitUntil(() => VoicedFromMe(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(11)));
+        await harness.Session.StopAsync();
+        Assert.True(VoicedFromMe(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(11)), "after the tail the microphone is heard again");
+        Assert.False(VoicedFromMe(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(5)), "on loudspeakers their voice is not written as mine");
     }
 
     [Fact]
@@ -254,7 +290,7 @@ public class RecordingSessionTests
         var harness = await StartAsync(
             [new ScriptedAudioSource(Speaker.Them, [new AudioChunk(Speaker.Them, Tone(1_000), TimeSpan.Zero)]),
              new ScriptedAudioSource(Speaker.Me, [new AudioChunk(Speaker.Me, Tone(500), TimeSpan.FromMilliseconds(500))])],
-            speech, suppressesEcho: false);
+            speech, suppressesEcho: () => false);
         await WaitUntil(() => speech.Sent.All.Any(sent => sent.Channel == Speaker.Me));
         await harness.Session.StopAsync();
         Assert.Contains(speech.Sent.All, sent => sent.Channel == Speaker.Me);

@@ -18,12 +18,15 @@ namespace Zmist.Core.Transcript;
 public sealed class RecordingSession
 {
     /// <param name="SuppressesEcho">
-    /// The computer plays through loudspeakers: without echo cancellation the microphone hears the
-    /// other side, so it is muted while they sound.
+    /// True while the computer plays through loudspeakers: without echo cancellation the microphone
+    /// hears the other side, so it is muted while they sound. Asked for every chunk, because the
+    /// playback device can change during the call (Windows 1.0 spec §2.1). Null: headphones.
     /// </param>
     public sealed record Dependencies(
         IReadOnlyList<IAudioSource> Sources, ISpeechProvider Speech, IUtteranceStore Utterances, IUsageRecorder Usage,
-        bool SuppressesEcho = false, TimeSpan? AudioArrivalDeadline = null);
+        Func<bool>? SuppressesEcho = null, TimeSpan? AudioArrivalDeadline = null);
+
+    private bool IsSuppressingEcho => _dependencies.SuppressesEcho is { } suppressesEcho && suppressesEcho();
 
     private readonly SerialExecutor _actor = new();
     private readonly Channel<RecordingUpdate> _updates = Channel.CreateUnbounded<RecordingUpdate>();
@@ -63,7 +66,7 @@ public sealed class RecordingSession
     {
         _recorder = new TranscriptRecorder(_dependencies.Utterances, _conversationId, _recordingStart,
             error => Yield(new RecordingUpdate.Problem(new RecordingProblem.Storage(error.Message))));
-        if (_dependencies.SuppressesEcho)
+        if (IsSuppressingEcho)
         {
             DebugLog.Write("recording: loudspeakers — the microphone is muted while the other side sounds");
         }
@@ -146,7 +149,7 @@ public sealed class RecordingSession
                 AudioArrived(channel);
             }
             var heard = chunk;
-            if (_dependencies.SuppressesEcho)
+            if (IsSuppressingEcho)
             {
                 if (channel == Speaker.Them && VoiceActivityGate.IsVoiced(chunk.Samples))
                 {
