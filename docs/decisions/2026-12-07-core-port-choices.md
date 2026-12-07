@@ -48,3 +48,20 @@ test passes on macOS and Windows. Listed in `2026-12-07-dependencies.md`.
 The Mac shows "The microphone stopped" when the microphone gives up and
 nothing for the call audio. Windows 1.0 spec §2.1 asks for a banner for both,
 so `RecordingProblem.CallAudioStopped` exists; its text arrives with the app.
+
+## Stage 3
+
+- **`HttpClient` behind `IHttpTransport`.** The Mac's `URLSession` transport
+  becomes `HttpClientTransport`; a network failure is
+  `HttpUnreachableException`, which the client turns into
+  `ClaudeError.Unreachable`, the error its one retry understands.
+- **`ReadingMode` instead of `FileMode`.** The Mac's `FileMode` (reads in
+  full / searched) clashes with `System.IO.FileMode` in every C# file that
+  touches files. Same values, same stored strings.
+- **View models in Core, not in the app.** As on the Mac,
+  `RecordingController` and `ConversationModel` live in Core, so their tests
+  (the key-press guardrail among them) run on macOS. They keep state behind a
+  lock and raise `Changed`; the WinUI pages move that to the UI thread.
+- **Export labels are passed in.** The Mac reads "Me", "Typed question" and
+  the rest from its string catalog inside Core; here the app passes them in
+  its language (`MessageLabels`), English by default.
