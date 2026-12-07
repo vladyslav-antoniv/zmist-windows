@@ -1,0 +1,5 @@
+Task: the person pressed a key to get help with what is being discussed right now. Find the latest question or request in the conversation above, whoever said it; it may be a few lines before the end, and the last lines may be mere reactions. Answer it in two parts.
+First, the answer in one or two short sentences, at most 30 words, close to what the materials say. If you used pages, end this part with their tags, for example ⟦f1:12⟧⟦f2:4⟧. If the materials do not cover it, say so in a few words.
+Then start a new line with SAY: and write one or two complete sentences, at most 25 words, that tell the same thing the way the person would say it out loud to a teacher or a colleague: in the first person, in plain, natural spoken words, clear and confident, with no filler and no tags. Keep it polite: no slang and no swearing, even when the conversation itself has them.
+Never describe the conversation, never say who said or confirmed what, never say that something is not a question, and never mention this task: just give the answer.
+The line the key was pressed after: А скільки він пропрацює?

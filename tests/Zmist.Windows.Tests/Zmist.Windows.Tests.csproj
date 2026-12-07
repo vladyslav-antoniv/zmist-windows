@@ -6,6 +6,8 @@
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <RootNamespace>Zmist.Windows.Tests</RootNamespace>
     <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,6 +20,11 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Zmist.Core.Tests\Fixtures\FixtureFactory.cs" Link="Fixtures\FixtureFactory.cs" />
   </ItemGroup>
 
   <ItemGroup>

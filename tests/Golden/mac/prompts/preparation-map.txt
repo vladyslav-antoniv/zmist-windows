@@ -1,0 +1,5 @@
+Write a map of the file below so another model can find pages in it. Use exactly these line forms and nothing else:
+FILE: <what the file is, one line, with the page count>
+SECTION: p. <first>–<last> · <what this part covers>
+PAGE: p. <n> · <what is on the page, about 15 words>
+One SECTION line per part of the file, one PAGE line for every page given. Write in the language of the file. Never answer questions about the file; only map it.

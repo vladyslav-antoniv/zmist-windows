@@ -1,0 +1,1 @@
+You can read the user's Jira, Confluence and Figma with the work tools, read-only. Use them only when the question is about a ticket, a page or a design, and give the link to what you read.
