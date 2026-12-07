@@ -1,0 +1,22 @@
+# NuGet dependencies
+
+Every package referenced by a project, with the reason and the license. The
+versions are pinned in `Directory.Packages.props`; this file explains them. A
+package not listed here must not be in `Directory.Packages.props`.
+
+Windows APIs come first; a package is added only where it is clearly safer
+than our own interop.
+
+| Package | Version | Used by | Why | License |
+|---------|---------|---------|-----|---------|
+| `Microsoft.WindowsAppSDK.WinUI` | 2.7.0 | `Zmist.App` | WinUI 3 itself: controls, XAML compiler, windowing. Brings `Foundation`, `InteractiveExperiences`, `Base` and `Microsoft.Web.WebView2` as its own dependencies (WebView2 is not used for any UI). Latest stable on 2026-12-07 (released 2026-11-17). | Microsoft Software License Terms for the Windows App SDK (proprietary; §3 allows redistributing the files the package places next to the app, self-contained included). License acceptance is required by the package. |
+| `Microsoft.Windows.SDK.BuildTools` | 10.0.28000.3231 | `Zmist.App` | Windows SDK build tools (metadata, MakePri, MIDL) so the app builds without a Visual Studio install. Latest stable. | Microsoft Windows SDK license (<https://aka.ms/WinSDKLicenseURL>), build-time only, nothing redistributed. |
+| `Microsoft.Windows.SDK.BuildTools.MSIX` | 1.7.261201100 | `Zmist.App` | The Windows App SDK 1.8 release notes ask for an explicit reference when a component package is used on its own; it holds the resource (PRI) build tasks. Latest stable. | Microsoft Windows SDK license (`sdk_license.txt` in the package), build-time only. |
+| `xunit.v3.mtp-v2` | 4.0.4 | both test projects | xUnit v3 with Microsoft.Testing.Platform v2, the package the current xUnit template uses. Latest stable. | Apache-2.0 |
+
+## Rejected
+
+- `Microsoft.WindowsAppSDK` (the metapackage): brings AI, ML, Widgets and
+  Search components Zmist does not use. See
+  `2026-12-07-toolchain.md` «Component package».
+- `xunit` 2.x: in maintenance; v3 is current.
